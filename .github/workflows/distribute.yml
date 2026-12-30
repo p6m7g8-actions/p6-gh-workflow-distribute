@@ -16,7 +16,7 @@ jobs:
         uses: p6m7g8-actions/gh-repo-checkout@main
 
       - name: Distribute
-        uses: p6m7g8-actions/p6-gh-distributor@main
+        uses: p6m7g8-actions/p6-gh-workflow-distribute@main
         with:
           gh_token: ${{ secrets.P6_A_GH_TOKEN }}
           orgs: ${{ inputs.orgs }}
