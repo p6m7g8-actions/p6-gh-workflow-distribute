@@ -56,6 +56,7 @@ naming every failed repo, and the job summary has a result line per target.
 | `cdk-app` | `p6-cdk-build` | `p6-cdk-deploy` | `p6-cdk-upgrade` |
 | `next` | `p6-next-build` | `p6-next-deploy` | `p6-next-upgrade` |
 | `uv` | `uv run pre-commit`, also on push to main | | `p6-uv-upgrade`, Python 3.14 |
+| `sam` | `pnpm run ci` | | `p6-cdk-upgrade` |
 | `rust` | rustup, cargo fmt, clippy, test | | |
 
 `deploy.yml` skips cleanly when the `AWS_ROLE` secret is unset. `test/template-policy.sh`
@@ -64,7 +65,9 @@ allows only live `p6m7g8-actions` repos (a pre-rename name fails) and v tag pins
 
 ## Common versus org-specific (legacy, targets with no flavor)
 
-The two directories have deliberately different creation semantics.
+Only the parked `luckydoganimalrescue` targets, and the empty `continue-learning`
+list, still take this path. The two directories have deliberately different
+creation semantics.
 
 Files in `common/` are **created or updated** unconditionally. Every repo needs
 them regardless of what it builds: approval, enqueue, labelling, title lint,
@@ -104,24 +107,10 @@ including `auto-queue.yml` and `claude-review.yml`. What a mismatched target doe
 forgo is anything living in `build.yml` itself — see
 [Known limitations](#known-limitations).
 
-Six targets have no `build.yml` and will not receive one. Names are qualified
-because `p6-ai-agent-skills` exists in two orgs and only the `pgollucci` one lacks
-a build:
-
-- `p6m7g8/p6-gh-manager`
-- `p6m7g8/p6-sso-scim`
-- `p6m7g8/rustenv`
-- `p6m7g8-dotfiles/p6huggingface`
-- `luckydoganimalrescue/p6-ldar-year-end-collage`
-- `pgollucci/p6-ai-agent-skills`
-
-`p6m7g8/p6-ai-agent-skills` does have a `build.yml`, on `p6-build`, so it counts
-as a mismatch rather than a missing build. That is why `p6m7g8` shows 3 in the
-`none` column, not 4.
-
-**To onboard one of them**, commit a `build.yml` to the target by hand, choosing
-the archetype that repo needs. If it matches the org template, distribution
-maintains it from the next run onward.
+On this path a target with no `build.yml` never receives one. Under flavors it
+does: `p6m7g8/p6-gh-manager` (rust), `p6m7g8/rustenv` (minimal) and
+`p6m7g8-dotfiles/p6huggingface` (p6df) get their first `build.yml` on the next
+run.
 
 Every skip is reported as a `::notice::` naming the repo and both actions, so it
 appears in the run summary rather than only inside the collapsed per-repo log
@@ -158,36 +147,25 @@ shrinks this set without any change here.
 
 ## Orgs
 
-Every org ships a `build.yml`. The action named below is the one a target must
-**already** use for the template to be written; nothing is ever rewritten to it.
-The mismatch counts are measured, not assumed, and are what a run today would
-skip.
+What the dry run resolved on 2027-01-01, 190 targets:
 
-| Org | Targets | build action | Would write | Would skip |
-| --- | --- | --- | --- | --- |
-| `p6m7g8-dotfiles` | 118 | `p6df-build` | 117 | 1 (no `build.yml`) |
-| `p6m7g8-actions` | 35 | `p6-repo-build` | 0 | 35, all pre-rename `p6-build` |
-| `p6m7g8` | 30 | `p6-repo-build` | 0 | 25 mismatch, 3 none, 2 bespoke |
-| `pgollucci` | 4 | `p6-next-build` | 0 | 3 mismatch, 1 none |
-| `luckydoganimalrescue` | 4 | `p6-next-build` | 0 | 3 mismatch, 1 none |
-| `continue-learning` | 0 | `p6-repo-build` | — | — (target list intentionally empty) |
+| Flavor | Targets | Which |
+| --- | --- | --- |
+| `p6df` | 124 | `p6m7g8-dotfiles/*`, `p6-cirrus`, `p6-stratosphere`, `pgollucci/home`, `pgollucci/pgollucci` |
+| `minimal` | 43 | `p6m7g8-actions/*`, and the `p6m7g8/*` default: gh CLIs, zsh plugins, agent skills, `rustenv` |
+| `construct` | 7 | the six `p6-cdk-*` constructs and their template |
+| `cdk-app` | 6 | `p6-domain-records`, `p6-domains`, `p6-lz`, `p6-roles`, `p6-sites`, the CDK template |
+| `next` | 3 | `p6m7g8.com`, `pgollucci/gollucci.com`, the Next template |
+| `uv`, `sam`, `rust` | 1 each | `p6-template-uv`, `p6-template-sam-eslint-pnpm-ts-flatfile`, `p6-gh-manager` |
+| legacy org template | 4 | `luckydoganimalrescue/*`, parked |
 
-Measured 2026-07-31 with the same extractor the script uses. Two things this makes
-obvious that the previous prose did not:
-
-- **`p6m7g8-actions` would gain nothing from a run today.** All 35 targets still
-  say `p6-build` against a template naming `p6-repo-build` — the same archetype
-  under its pre-rename name. The rename sweep missed `.github/workflows/` because
-  `fd` skips hidden directories, so every one of them reads as a mismatch. Update
-  those refs first, or the run delivers no `build.yml` changes to the org whose
-  template carries the concurrency and queue-ref handling.
-- **`p6m7g8-dotfiles` is the only org where a run does substantial work today**,
-  117 of 118.
-
-Pre-rename names currently misreported as mismatches include `p6-build`,
-`next-build`, `cdk-build`, and `cdk-construct-build`. Those resolve to matches
-once downstream refs are updated; genuine archetype differences (`p6df-build`
-under `pgollucci`, for instance) remain.
+Overrides: `p6m7g8/p6-lz` keeps its own diff and deploy commands;
+`pgollucci/home`, `pgollucci/pgollucci` and `p6m7g8/p6-stratosphere` keep
+shellcheck on. Every `pgollucci/*` entry omits `auto-queue.yml`, because GitHub
+offers merge queues only to org repos. `exclude.txt` holds
+`pgollucci/p6-ai-agent-skills` (empty); `p6m7g8/p6-sso-scim` left its list when it
+was archived. `p6m7g8/gh-parallel` is the one gh-parallel target; the copies in
+other orgs are forks, which `generate-repos.sh` skips.
 
 ## Usage
 

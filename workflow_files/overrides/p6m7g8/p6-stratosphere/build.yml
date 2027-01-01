@@ -1,13 +1,13 @@
 name: Build
 
+# The p6df flavor with shellcheck left on, as this repo ran it before flavors.
+# The flavor turns it off only until the dotfiles fleet passes it.
 on:
   pull_request: {}
-  # The merge queue needs `build` to report on the queue ref.
-  # merge_group alone was not dispatching, so mirror the
-  # push-on-queue-ref trigger the review workflows already use.
   push:
     branches:
       - gh-readonly-queue/**
+  merge_group: {}
   workflow_dispatch: {}
 
 jobs:
@@ -15,6 +15,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Build
-        uses: p6m7g8-actions/p6-repo-build@main
+        uses: p6m7g8-actions/p6df-build@main
         with:
           gh_token: ${{ secrets.GITHUB_TOKEN }}
