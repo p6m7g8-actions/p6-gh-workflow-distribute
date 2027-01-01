@@ -27,6 +27,7 @@ p6m7g8-actions/p6-node-setup
 p6m7g8-actions/p6-node-yarn-setup
 p6m7g8-actions/p6-python-setup
 p6m7g8-actions/p6-repo-build
+p6m7g8-actions/p6-rust-setup
 p6m7g8-actions/p6-secrets-scan
 p6m7g8-actions/p6-shell-lint
 p6m7g8-actions/p6-spelling-lint
