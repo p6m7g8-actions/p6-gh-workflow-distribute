@@ -75,6 +75,7 @@ p6m7g8-dotfiles/p6df-oracle
 p6m7g8-dotfiles/p6df-pagerduty
 p6m7g8-dotfiles/p6df-perl
 p6m7g8-dotfiles/p6df-pgsql
+p6m7g8-dotfiles/p6df-pi
 p6m7g8-dotfiles/p6df-playwright
 p6m7g8-dotfiles/p6df-postman
 p6m7g8-dotfiles/p6df-proxy
