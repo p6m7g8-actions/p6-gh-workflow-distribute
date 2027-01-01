@@ -1,4 +1,3 @@
 pgollucci/gollucci.com
 pgollucci/home
-pgollucci/p6-ai-agent-skills
 pgollucci/pgollucci

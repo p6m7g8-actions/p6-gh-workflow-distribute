@@ -6,3 +6,32 @@
 
 p6m7g8-actions/*   minimal
 p6m7g8-dotfiles/*  p6df
+
+p6m7g8/*                                                        minimal
+p6m7g8/p6-cdk-gha-role                                          construct
+p6m7g8/p6-cdk-github-oidc-provider                              construct
+p6m7g8/p6-cdk-namer                                             construct
+p6m7g8/p6-cdk-s3-protector                                      construct
+p6m7g8/p6-cdk-vpc-igw-protector                                 construct
+p6m7g8/p6-cdk-website-plus                                      construct
+p6m7g8/p6-template-cdk-construct-eslint-yarn-ts-flatfile        construct
+p6m7g8/p6-domain-records                                        cdk-app
+p6m7g8/p6-domains                                               cdk-app
+p6m7g8/p6-lz                                                    cdk-app
+p6m7g8/p6-roles                                                 cdk-app
+p6m7g8/p6-sites                                                 cdk-app
+p6m7g8/p6-template-cdk-eslint-pnpm-ts-flatfile                  cdk-app
+p6m7g8/p6-template-next-tailwind-react-eslint-pnpm-ts-flatfile  next
+p6m7g8/p6m7g8.com                                               next
+p6m7g8/p6-template-uv                                           uv
+p6m7g8/p6-template-sam-eslint-pnpm-ts-flatfile                  sam
+p6m7g8/p6-cirrus                                                p6df
+p6m7g8/p6-stratosphere                                          p6df
+p6m7g8/p6-gh-manager                                            rust
+
+# User owned repos: GitHub offers merge queues only to org repos, so
+# auto-queue.yml can only fail there.
+pgollucci/*              minimal  omit=auto-queue.yml
+pgollucci/gollucci.com   next     omit=auto-queue.yml
+pgollucci/home           p6df     omit=auto-queue.yml
+pgollucci/pgollucci      p6df     omit=auto-queue.yml

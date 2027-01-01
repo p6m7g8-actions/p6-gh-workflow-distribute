@@ -110,7 +110,9 @@ check "commented step is ignored" 0 'jobs:
 '
 
 # The real pack must always pass; this is the regression guard that matters.
+# The map travels with the pack: overrides are only valid for mapped repos.
 t=$(mktemp -d); mkdir -p "$t/repos"; ln -s "$PWD/workflow_files" "$t/workflow_files"; : > "$t/repos/none.txt"
+ln -s "$PWD/flavors.txt" "$t/flavors.txt"
 GH_TOKEN=unused ROOT_DIR="$t" ORGS=none bash "$SCRIPT" > /dev/null 2>&1
 rc=$?; rm -rf "$t"
 if [[ "$rc" == 0 ]]; then echo "ok    the real pack passes validation (exit 0)"

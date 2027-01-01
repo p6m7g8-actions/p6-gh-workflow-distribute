@@ -2,3 +2,4 @@
 # them from an ORGS or default run, rejects them in REPOS, and
 # generate-repos.sh leaves them out of repos/*.txt so a refresh cannot bring
 # them back.
+pgollucci/p6-ai-agent-skills   # empty repo, nothing to build (2027-01-01)
