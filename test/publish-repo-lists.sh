@@ -48,11 +48,11 @@ adds=$(jq -r '.variables.input.fileChanges.additions[].path' "$t/out/payload.jso
 body=$(jq -r '.variables.input.fileChanges.additions[]|select(.path=="repos/o.txt").contents' "$t/out/payload.json" 2>/dev/null | base64 -d)
 if [[ "$rc" == 0 && "$adds" == "repos/n.txt repos/o.txt " && "$body" == $'o/a\no/b' ]]; then ok "changed and new lists go in one signed commit payload"
 else fail "changed and new lists go in one signed commit payload: $rc adds=$adds $out"; fi
-if rg -q '^pr create ' "$t/out/calls.log" && rg -q 'labels\[\]=auto-approve' "$t/out/calls.log"; then ok "a PR is opened and labeled"
+if grep -q '^pr create ' "$t/out/calls.log" && grep -q 'labels\[\]=auto-approve' "$t/out/calls.log"; then ok "a PR is opened and labeled"
 else fail "a PR is opened and labeled: $(cat "$t/out/calls.log")"; fi
 
 run PR=5
-if [[ "$rc" == 0 ]] && ! rg -q '^pr create ' "$t/out/calls.log" && rg -q 'issues/5/labels' "$t/out/calls.log"; then ok "an open PR is reused, not duplicated"
+if [[ "$rc" == 0 ]] && ! grep -q '^pr create ' "$t/out/calls.log" && grep -q 'issues/5/labels' "$t/out/calls.log"; then ok "an open PR is reused, not duplicated"
 else fail "an open PR is reused, not duplicated: $(cat "$t/out/calls.log")"; fi
 rm -rf "$t"
 
