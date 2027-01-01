@@ -7,7 +7,7 @@ set -euo pipefail
 #
 # Environment:
 #   GH_TOKEN  - GitHub token with read:org scope (required)
-#   ROOT_DIR  - path to the p6-gh-distributor repo root (required)
+#   ROOT_DIR  - path to the p6-gh-workflow-distribute repo root (required)
 
 if [[ $# -gt 0 ]]; then
   orgs=("$@")

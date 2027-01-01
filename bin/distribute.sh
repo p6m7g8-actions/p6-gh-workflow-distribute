@@ -5,7 +5,7 @@ set -euo pipefail
 #
 # Environment:
 #   GH_TOKEN      - GitHub token (required)
-#   ROOT_DIR      - path to the p6-gh-distributor repo root (required)
+#   ROOT_DIR      - path to the p6-gh-workflow-distribute repo root (required)
 #   BRANCH        - branch name in target repos (default: github-actions/file-distribution)
 #   COMMIT_MSG    - commit message (default: chore: distribute managed files)
 #   PR_TITLE      - PR title (default: chore: distribute managed files)
@@ -22,7 +22,7 @@ set -euo pipefail
 BRANCH="${BRANCH:-github-actions/file-distribution}"
 COMMIT_MSG="${COMMIT_MSG:-chore: distribute managed files}"
 PR_TITLE="${PR_TITLE:-chore: distribute managed files}"
-PR_BODY="${PR_BODY:-Distributes managed workflow files from p6m7g8-actions/p6-gh-distributor.}"
+PR_BODY="${PR_BODY:-Distributes managed workflow files from p6m7g8-actions/p6-gh-workflow-distribute.}"
 BOT="${BOT:-p6m7g8-automation}"
 RETIRED_FILE="$ROOT_DIR/workflow_files/retired.txt"
 FLAVOR_MAP="$ROOT_DIR/flavors.txt"

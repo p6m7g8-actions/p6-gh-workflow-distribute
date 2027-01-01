@@ -21,7 +21,7 @@ inputs:
   pr-body:
     description: "PR body"
     required: false
-    default: "Distributes managed workflow files from p6m7g8-actions/p6-gh-distributor."
+    default: "Distributes managed workflow files from p6m7g8-actions/p6-gh-workflow-distribute."
   bot:
     description: "Reviewer/assignee bot account"
     required: false
