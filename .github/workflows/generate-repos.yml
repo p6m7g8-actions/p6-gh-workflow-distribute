@@ -7,6 +7,11 @@ on:
         description: "Space-separated org list override (default: all)"
         required: false
         default: ""
+      dry_run:
+        description: "List the changed repo lists and write nothing"
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: write
@@ -33,10 +38,12 @@ jobs:
             bin/generate-repos.sh
           fi
 
-      - name: Commit updated repo lists
-        run: |
-          git config user.name "github-actions"
-          git config user.email "github-actions@github.com"
-          git add repos/
-          git commit -m "chore: update repo lists" || echo "No changes"
-          git push
+      # The main ruleset needs signed commits and a PR, so a git push is
+      # rejected. Publish through createCommitOnBranch (signed by GitHub) and a PR;
+      # a no-op when the lists did not change.
+      - name: Publish repo lists as a PR
+        env:
+          GH_TOKEN: ${{ secrets.P6_A_GH_TOKEN }}
+          ROOT_DIR: ${{ github.workspace }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: bin/publish-repo-lists.sh

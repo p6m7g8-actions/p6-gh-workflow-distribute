@@ -43,6 +43,12 @@ jobs:
         shell: bash
         run: ./test/template-policy.sh
 
+      # Generate Repo Lists publishing: no-op when unchanged, signed commit and a
+      # reused PR when changed, against a stub gh.
+      - name: Publish repo lists
+        shell: bash
+        run: ./test/publish-repo-lists.sh
+
       - name: Shellcheck
         shell: bash
         run: shellcheck bin/*.sh test/*.sh
