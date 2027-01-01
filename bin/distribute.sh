@@ -12,6 +12,10 @@ set -euo pipefail
 #   PR_BODY       - PR body
 #   BOT           - reviewer username (default: p6m7g8-automation)
 #   ORGS          - space-separated org list override (default: all repos/*.txt)
+#   REPOS         - space-separated owner/name list, processed in the order given and
+#                   overriding ORGS. Every entry must be listed in some repos/*.txt
+#                   or the run exits 2 before any repo is touched (for batched runs)
+#   LIST_ONLY     - "true" prints the resolved targets and exits 0 without touching repos
 
 BRANCH="${BRANCH:-github-actions/file-distribution}"
 COMMIT_MSG="${COMMIT_MSG:-chore: distribute managed files}"
@@ -382,26 +386,66 @@ process_repo() {
   fi
 }
 
-# Build list of repos to process
-if [[ -n "${ORGS:-}" ]]; then
-  # Override: specific orgs only
-  for org in $ORGS; do
-    repos_file="$ROOT_DIR/repos/$org.txt"
-    [[ -f "$repos_file" ]] || { echo "Warning: $repos_file not found, skipping."; continue; }
-    while IFS= read -r repo; do
-      [[ -z "$repo" || "$repo" == \#* ]] && continue
-      process_repo "$repo"
-    done < "$repos_file"
-  done
-else
-  # Default: all repos/*.txt
-  for repos_file in "$ROOT_DIR/repos/"*.txt; do
-    while IFS= read -r repo; do
-      [[ -z "$repo" || "$repo" == \#* ]] && continue
-      process_repo "$repo"
-    done < "$repos_file"
-  done
+# Read the non-blank, non-comment lines of a repos list file into TARGETS.
+read_list() {
+  local repo
+  while IFS= read -r repo; do
+    [[ -z "$repo" || "$repo" == \#* ]] && continue
+    TARGETS+=("$repo")
+  done < "$1"
+}
+
+# Resolve the targets into TARGETS before any repo is touched. The repos/*.txt
+# lists are the allowlist: REPOS may only pick entries that appear in them.
+select_targets() {
+  TARGETS=()
+  local org repos_file repo listed
+  if [[ -n "${REPOS:-}" ]]; then
+    # Override: exactly these repos, in the order given. ORGS is ignored.
+    listed=()
+    for repos_file in "$ROOT_DIR/repos/"*.txt; do
+      [[ -f "$repos_file" ]] || continue
+      while IFS= read -r repo; do
+        [[ -z "$repo" || "$repo" == \#* ]] && continue
+        listed+=("$repo")
+      done < "$repos_file"
+    done
+    for repo in $REPOS; do
+      if [[ ! "$repo" =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ ]]; then
+        echo "::error::REPOS entry '$repo' is not exactly owner/name" >&2
+        exit 2
+      fi
+      if [[ " ${listed[*]-} " != *" $repo "* ]]; then
+        echo "::error::REPOS entry '$repo' is not listed in any repos/*.txt" >&2
+        exit 2
+      fi
+      TARGETS+=("$repo")
+    done
+  elif [[ -n "${ORGS:-}" ]]; then
+    # Override: specific orgs only
+    for org in $ORGS; do
+      repos_file="$ROOT_DIR/repos/$org.txt"
+      [[ -f "$repos_file" ]] || { echo "Warning: $repos_file not found, skipping."; continue; }
+      read_list "$repos_file"
+    done
+  else
+    # Default: all repos/*.txt
+    for repos_file in "$ROOT_DIR/repos/"*.txt; do
+      read_list "$repos_file"
+    done
+  fi
+}
+
+select_targets
+
+if [[ "${LIST_ONLY:-}" == "true" ]]; then
+  printf '%s\n' ${TARGETS[@]+"${TARGETS[@]}"}
+  exit 0
 fi
+
+for repo in ${TARGETS[@]+"${TARGETS[@]}"}; do
+  process_repo "$repo"
+done
 
 if (( ${#FAILED[@]} > 0 )); then
   echo "::error::${#FAILED[@]} target(s) failed: ${FAILED[*]}"

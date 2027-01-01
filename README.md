@@ -164,6 +164,22 @@ under `pgollucci`, for instance) remain.
     orgs: "p6m7g8-dotfiles p6m7g8-actions"
 ```
 
+### Limit to specific repos (batched runs)
+
+`repos` is a space-separated list of `owner/name`. It overrides `orgs`, and the
+repos are processed in the order given. Use it to send a large org out in batches
+of about 20 so org runners and merge queue checks are not saturated. Every entry
+must be listed in some `repos/*.txt`, and anything else exits 2 before any repo
+is touched. Set `LIST_ONLY=true` in the environment of `bin/distribute.sh` to
+print the resolved targets and exit 0 without touching any repo.
+
+```yaml
+- uses: p6m7g8-actions/p6-gh-workflow-distribute@main
+  with:
+    gh_token: ${{ secrets.P6_A_GH_TOKEN }}
+    repos: "p6m7g8-dotfiles/p6common p6m7g8-dotfiles/p6df-core"
+```
+
 ### Refresh repo lists
 
 ```bash

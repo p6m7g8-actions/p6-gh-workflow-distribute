@@ -28,6 +28,10 @@ jobs:
         shell: bash
         run: ./test/pack-validation.sh
 
+      - name: Target selection
+        shell: bash
+        run: ./test/target-selection.sh
+
       - name: Shellcheck
         shell: bash
         run: shellcheck bin/*.sh test/*.sh
