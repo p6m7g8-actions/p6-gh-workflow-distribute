@@ -4,6 +4,7 @@ p6m7g8-dotfiles/p6awscdk
 p6m7g8-dotfiles/p6common
 p6m7g8-dotfiles/p6df
 p6m7g8-dotfiles/p6df-1password
+p6m7g8-dotfiles/p6df-R
 p6m7g8-dotfiles/p6df-akuity
 p6m7g8-dotfiles/p6df-alfred
 p6m7g8-dotfiles/p6df-anthropic
@@ -81,7 +82,6 @@ p6m7g8-dotfiles/p6df-postman
 p6m7g8-dotfiles/p6df-proxy
 p6m7g8-dotfiles/p6df-pusher
 p6m7g8-dotfiles/p6df-python
-p6m7g8-dotfiles/p6df-R
 p6m7g8-dotfiles/p6df-rails
 p6m7g8-dotfiles/p6df-redis
 p6m7g8-dotfiles/p6df-rippling
