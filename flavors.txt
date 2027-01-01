@@ -1,0 +1,5 @@
+# Flavor map, see README.md "Flavors":
+#   <owner>/<name> | <owner>/*   <flavor>   [omit=<file>[,<file>]]
+# <flavor> is a directory under workflow_files/flavors/; an exact entry wins
+# over the <owner>/* default. Unmapped targets use the legacy org template.
+# Check with: GH_TOKEN=unused ROOT_DIR=. DRY_RUN=true bin/distribute.sh

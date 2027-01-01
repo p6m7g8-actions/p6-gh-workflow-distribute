@@ -1,0 +1,4 @@
+# Repos never distributed to, one <owner>/<name> per line. distribute.sh drops
+# them from an ORGS or default run, rejects them in REPOS, and
+# generate-repos.sh leaves them out of repos/*.txt so a refresh cannot bring
+# them back.
