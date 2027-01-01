@@ -3,3 +3,6 @@
 # <flavor> is a directory under workflow_files/flavors/; an exact entry wins
 # over the <owner>/* default. Unmapped targets use the legacy org template.
 # Check with: GH_TOKEN=unused ROOT_DIR=. DRY_RUN=true bin/distribute.sh
+
+p6m7g8-actions/*   minimal
+p6m7g8-dotfiles/*  p6df

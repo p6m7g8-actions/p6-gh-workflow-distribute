@@ -48,6 +48,20 @@ naming every failed repo, and the job summary has a result line per target.
 `exclude.txt` entries are dropped from `orgs` and default runs, rejected in
 `repos`, and left out of `repos/*.txt` by `generate-repos.sh`.
 
+| Flavor | build.yml | deploy.yml | upgrade-main.yml |
+| --- | --- | --- | --- |
+| `minimal` | `p6-repo-build` plus `Lint PR title` | | |
+| `p6df` | `p6df-build`, shellcheck off | | |
+| `construct` | `p6-cdk-construct-build` in jsii/superchain | | `p6-cdk-construct-upgrade` |
+| `cdk-app` | `p6-cdk-build` | `p6-cdk-deploy` | `p6-cdk-upgrade` |
+| `next` | `p6-next-build` | `p6-next-deploy` | `p6-next-upgrade` |
+| `uv` | `uv run pre-commit`, also on push to main | | `p6-uv-upgrade`, Python 3.14 |
+| `rust` | rustup, cargo fmt, clippy, test | | |
+
+`deploy.yml` skips cleanly when the `AWS_ROLE` secret is unset. `test/template-policy.sh`
+allows only live `p6m7g8-actions` repos (a pre-rename name fails) and v tag pins in any template `uses:`;
+`ludeeus/action-shellcheck@2.0.0` is the documented exception, since upstream publishes no v tags.
+
 ## Common versus org-specific (legacy, targets with no flavor)
 
 The two directories have deliberately different creation semantics.
@@ -222,6 +236,7 @@ ROOT_DIR=. GH_TOKEN=<token> bin/generate-repos.sh
 ./test/pack-validation.sh
 ./test/target-selection.sh
 ./test/flavor-engine.sh
+./test/template-policy.sh
 ```
 
 Exercises the startup validation of `workflow_files/<org>/build.yml`. It needs no

@@ -173,7 +173,9 @@ fi
 # that never arrives (p6-ai-agent-skills, 2027-01-01).
 for f in "$FLAVOR_DIR/"*/build.yml "$OVERRIDE_DIR/"*/*/build.yml; do
   [[ -f "$f" ]] || continue
-  if ! grep -Eq '^[[:space:]]+merge_group:' "$f" || ! grep -Fq 'gh-readonly-queue/**' "$f"; then
+  # Comments stripped first, so a commented-out trigger cannot pass.
+  code="$(sed -E 's/(^|[[:space:]])#.*$//' "$f")"
+  if ! grep -Eq 'merge_group[[:space:]]*[]:,]' <<< "$code" || [[ "$code" != *'gh-readonly-queue/**'* ]]; then
     echo "::error::$f lacks merge_group or the push trigger on gh-readonly-queue/**" >&2
     exit 2
   fi
@@ -585,7 +587,7 @@ dry_run() {
     if [[ -n "$flavor" ]]; then
       printf '%-64s %-10s %s %s\n' "$repo" "$flavor" "$(flavor_files "$repo" "$flavor")" "${fields[*]:1}"
       counts+="$flavor"$'\n'
-    elif [[ -f "$ROOT_DIR/workflow_files/${repo%%/*}/build.yml" ]]; then
+    elif [[ -d "$ROOT_DIR/workflow_files/${repo%%/*}" ]]; then
       printf '%-64s %s\n' "$repo" "legacy org template"
       legacy+=("$repo")
     else

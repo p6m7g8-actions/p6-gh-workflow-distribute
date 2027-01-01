@@ -63,8 +63,8 @@ check "override without a flavor is rejected" 2 "override own/r2 is dead" 'other
 t=$(pack "$MAP"); sed -i.bak '/merge_group/d' "$t/workflow_files/flavors/f2/build.yml"; run "$t"; rm -rf "$t"
 if [[ "$rc" == 2 && "$out" == *"lacks merge_group"* ]]; then ok "flavor build.yml without merge_group is rejected"
 else fail "flavor build.yml without merge_group is rejected: merge_group guard: $rc $out"; fi
-t=$(pack "$MAP"); sed -i.bak '/gh-readonly-queue/d' "$t/workflow_files/overrides/own/r2/build.yml"; run "$t"; rm -rf "$t"
-if [[ "$rc" == 2 && "$out" == *"lacks merge_group"* ]]; then ok "override build.yml without the queue push is rejected"
+t=$(pack "$MAP"); sed -i.bak 's/^  push/  # push/' "$t/workflow_files/overrides/own/r2/build.yml"; run "$t"; rm -rf "$t"
+if [[ "$rc" == 2 && "$out" == *"lacks merge_group"* ]]; then ok "override build.yml with the queue push commented out is rejected"
 else fail "override build.yml without the queue push is rejected: queue push guard: $rc $out"; fi
 
 t=$(pack "$MAP"); echo 'own/r3' > "$t/exclude.txt"
