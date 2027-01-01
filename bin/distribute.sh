@@ -283,9 +283,9 @@ distribute_to_repo() {
   # the preserved action would then be invoked with the TEMPLATE's `with:` block.
   # Those genuinely differ per archetype -- pgollucci and luckydoganimalrescue
   # pass no inputs at all, p6m7g8-dotfiles passes `gh_token` plus
-  # `shellcheck: false` -- so a `p6-repo-build` target under pgollucci would lose
+  # `credential_check: enforce` -- so a `p6-repo-build` target under pgollucci would lose
   # its `gh_token`, and a non-p6df target under p6m7g8-dotfiles would gain a
-  # `shellcheck` input its action may not declare. Preserving the action name
+  # `credential_check` input its action may not declare. Preserving the action name
   # while replacing its invocation is worse than not touching the file.
   #
   # So build.yml is only written when the target already agrees with the template

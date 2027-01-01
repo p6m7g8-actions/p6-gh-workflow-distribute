@@ -51,7 +51,7 @@ naming every failed repo, and the job summary has a result line per target.
 | Flavor | build.yml | deploy.yml | upgrade-main.yml |
 | --- | --- | --- | --- |
 | `minimal` | `p6-repo-build` plus `Lint PR title` | | |
-| `p6df` | `p6-dotfiles-build`, shellcheck off | | |
+| `p6df` | `p6-dotfiles-build`, shellcheck on, credential check enforce | | |
 | `construct` | `p6-cdk-construct-build` in jsii/superchain | | `p6-cdk-construct-upgrade` |
 | `cdk-app` | `p6-cdk-build` | `p6-cdk-deploy` | `p6-cdk-upgrade` |
 | `next` | `p6-next-build` | `p6-next-deploy` | `p6-next-upgrade` |
@@ -85,7 +85,7 @@ their 4 targets. A straight copy rewrites a correct `p6-cdk-construct-build` to
 Substituting just the `uses:` line back is **not** sufficient, and was tried and
 rejected: the preserved action would then be invoked with the *template's*
 `with:` block. Those differ per org — `pgollucci` and `luckydoganimalrescue` pass
-no inputs at all, `p6m7g8-dotfiles` passes `gh_token` plus `shellcheck: false` —
+no inputs at all, `p6m7g8-dotfiles` passes `gh_token` plus `credential_check: enforce` —
 so a `p6-dotfiles-build` target under `pgollucci` would silently lose its `gh_token`.
 Preserving the action name while replacing its invocation is worse than not
 touching the file.
@@ -159,9 +159,8 @@ What the dry run resolved on 2027-01-01, 190 targets:
 | `uv`, `sam`, `rust` | 1 each | `p6-template-uv`, `p6-template-sam-eslint-pnpm-ts-flatfile`, `p6-gh-manager` |
 | legacy org template | 4 | `luckydoganimalrescue/*`, parked |
 
-Overrides: `p6m7g8/p6-lz` keeps its own diff and deploy commands;
-`pgollucci/home`, `pgollucci/pgollucci` and `p6m7g8/p6-stratosphere` keep
-shellcheck on. Every `pgollucci/*` entry omits `auto-queue.yml`, because GitHub
+Overrides: `p6m7g8/p6-lz` keeps its own diff and deploy commands.
+Every `pgollucci/*` entry omits `auto-queue.yml`, because GitHub
 offers merge queues only to org repos. `exclude.txt` holds
 `pgollucci/p6-ai-agent-skills` (empty); `p6m7g8/p6-sso-scim` left its list when it
 was archived. `p6m7g8/gh-parallel` is the one gh-parallel target; the copies in
