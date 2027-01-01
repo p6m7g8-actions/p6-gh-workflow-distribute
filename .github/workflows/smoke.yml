@@ -32,6 +32,12 @@ jobs:
         shell: bash
         run: ./test/target-selection.sh
 
+      # flavors.txt validation, resolution, exclude.txt, and the apply path
+      # against a stub gh. Ends with the gate: every listed repo resolves.
+      - name: Flavor engine
+        shell: bash
+        run: ./test/flavor-engine.sh
+
       - name: Shellcheck
         shell: bash
         run: shellcheck bin/*.sh test/*.sh

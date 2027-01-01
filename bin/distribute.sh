@@ -16,6 +16,8 @@ set -euo pipefail
 #                   overriding ORGS. Every entry must be listed in some repos/*.txt
 #                   or the run exits 2 before any repo is touched (for batched runs)
 #   LIST_ONLY     - "true" prints the resolved targets and exits 0 without touching repos
+#   DRY_RUN       - "true" prints each target's flavor and files, then counts per
+#                   flavor; exits 1 if any target resolves to nothing. No token needed
 
 BRANCH="${BRANCH:-github-actions/file-distribution}"
 COMMIT_MSG="${COMMIT_MSG:-chore: distribute managed files}"
@@ -23,6 +25,10 @@ PR_TITLE="${PR_TITLE:-chore: distribute managed files}"
 PR_BODY="${PR_BODY:-Distributes managed workflow files from p6m7g8-actions/p6-gh-distributor.}"
 BOT="${BOT:-p6m7g8-automation}"
 RETIRED_FILE="$ROOT_DIR/workflow_files/retired.txt"
+FLAVOR_MAP="$ROOT_DIR/flavors.txt"
+FLAVOR_DIR="$ROOT_DIR/workflow_files/flavors"
+OVERRIDE_DIR="$ROOT_DIR/workflow_files/overrides"
+EXCLUDE_FILE="$ROOT_DIR/exclude.txt"
 
 # Retired managed files, validated once before any repo is touched. Only names
 # listed here are ever deleted from a target, so a repo's own bespoke workflows
@@ -47,7 +53,7 @@ if [[ -f "$RETIRED_FILE" ]]; then
       echo "::error::'$name' is listed in retired.txt but still exists in workflow_files/common/" >&2
       exit 2
     fi
-    for org_dir in "$ROOT_DIR/workflow_files/"*/; do
+    for org_dir in "$ROOT_DIR/workflow_files/"*/ "$FLAVOR_DIR/"*/ "$OVERRIDE_DIR/"*/*/; do
       [[ -d "$org_dir" ]] || continue
       if [[ -e "$org_dir$name" ]]; then
         echo "::error::'$name' is listed in retired.txt but still exists in $org_dir" >&2
@@ -106,7 +112,7 @@ build_actions_in() {
 # above already sets.
 for org_dir in "$ROOT_DIR/workflow_files/"*/; do
   [[ -d "$org_dir" ]] || continue
-  [[ "$(basename "$org_dir")" == "common" ]] && continue
+  case "$(basename "$org_dir")" in common|flavors|overrides) continue ;; esac
   org_build="${org_dir}build.yml"
   [[ -f "$org_build" ]] || continue
   org_actions="$(build_actions_in "$org_build")"
@@ -117,6 +123,96 @@ for org_dir in "$ROOT_DIR/workflow_files/"*/; do
     exit 2
   fi
 done
+
+# Flavors (README.md). flavors.txt maps owner/name or owner/* to
+# workflow_files/flavors/<flavor>/, whose files are CREATED or replaced, unlike
+# the update-only org templates above, which now serve only unmapped targets.
+#
+# Prints "<flavor> [options...]" for a repo: its exact entry, else its owner's
+# default, else nothing.
+flavor_entry() {
+  [[ -f "$FLAVOR_MAP" ]] || return 0
+  awk -v r="$1" -v w="${1%%/*}/*" '
+    { sub(/#.*/, "") }
+    NF < 2 { next }
+    $1 == r { $1 = ""; print substr($0, 2); found = 1; exit }
+    $1 == w && dflt == "" { $1 = ""; dflt = substr($0, 2) }
+    END { if (!found && dflt != "") print dflt }
+  ' "$FLAVOR_MAP"
+}
+
+map_error() { echo "::error::flavors.txt:$1: $2" >&2; exit 2; }
+
+# Validated once, before any repo is touched, like the checks above: a typo in
+# the map must fail the run, not quietly drop a flavor across an org.
+MAP_KEYS=" "
+if [[ -f "$FLAVOR_MAP" ]]; then
+  lineno=0
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    lineno=$((lineno + 1))
+    read -r -a fields <<< "${line%%#*}"
+    (( ${#fields[@]} > 0 )) || continue
+    key="${fields[0]}" flavor="${fields[1]:-}"
+    [[ "$key" =~ ^[A-Za-z0-9._-]+/([A-Za-z0-9._-]+|\*)$ ]] || map_error "$lineno" "'$key' is not owner/name or owner/*"
+    [[ -n "$flavor" ]] || map_error "$lineno" "'$key' names no flavor"
+    [[ -f "$FLAVOR_DIR/$flavor/build.yml" ]] || map_error "$lineno" "flavor '$flavor' has no workflow_files/flavors/$flavor/build.yml"
+    [[ "$MAP_KEYS" != *" $key "* ]] || map_error "$lineno" "'$key' is listed twice"
+    MAP_KEYS+="$key "
+    for opt in "${fields[@]:2}"; do
+      [[ "$opt" == omit=?* ]] || map_error "$lineno" "unknown option '$opt'"
+      IFS=, read -r -a omits <<< "${opt#omit=}"
+      for f in "${omits[@]}"; do
+        [[ -f "$ROOT_DIR/workflow_files/common/$f" ]] || map_error "$lineno" "omit names '$f', which is not in workflow_files/common/"
+      done
+    done
+  done < "$FLAVOR_MAP"
+fi
+
+# Every managed build.yml must report `build` on the merge queue: merge_group
+# plus a push trigger on gh-readonly-queue/**, or a queued PR waits for a check
+# that never arrives (p6-ai-agent-skills, 2027-01-01).
+for f in "$FLAVOR_DIR/"*/build.yml "$OVERRIDE_DIR/"*/*/build.yml; do
+  [[ -f "$f" ]] || continue
+  if ! grep -Eq '^[[:space:]]+merge_group:' "$f" || ! grep -Fq 'gh-readonly-queue/**' "$f"; then
+    echo "::error::$f lacks merge_group or the push trigger on gh-readonly-queue/**" >&2
+    exit 2
+  fi
+done
+# An override for a repo with no flavor would never be applied.
+for dir in "$OVERRIDE_DIR/"*/*/; do
+  [[ -d "$dir" ]] || continue
+  o="${dir%/}"; o="${o#"$OVERRIDE_DIR/"}"
+  [[ -n "$(flavor_entry "$o")" ]] || { echo "::error::override $o is dead: $o has no flavor in flavors.txt" >&2; exit 2; }
+done
+
+# exclude.txt: owner/name entries never distributed to, and dropped by
+# generate-repos.sh so a regenerated list cannot bring them back.
+EXCLUDED=" "
+if [[ -f "$EXCLUDE_FILE" ]]; then
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    line="$(printf '%s' "${line%%#*}" | tr -d '[:space:]')"
+    [[ -z "$line" ]] && continue
+    [[ "$line" =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ ]] || { echo "::error::exclude.txt entry '$line' is not owner/name" >&2; exit 2; }
+    EXCLUDED+="$line "
+  done < "$EXCLUDE_FILE"
+fi
+is_excluded() { [[ "$EXCLUDED" == *" $1 "* ]]; }
+
+# Prints the workflow files a flavored target receives, overrides marked `*`.
+flavor_files() {
+  local repo="$1" flavor="$2" src base out=" "
+  for src in "$FLAVOR_DIR/$flavor/"* "$OVERRIDE_DIR/$repo/"*; do
+    [[ -f "$src" ]] || continue
+    base="$(basename "$src")"
+    [[ -f "$OVERRIDE_DIR/$repo/$base" ]] && base="$base*"
+    [[ "$out" == *" $base "* ]] || out+="$base "
+  done
+  out="${out# }"
+  printf '%s' "${out% }"
+}
+
+# "repo<TAB>result" per target; a file, since targets run in subshells.
+record() { printf '%s\t%s\n' "$1" "$2" >> "$RESULTS_FILE"; }
 
 distribute_to_repo() {
   local repo="$1"
@@ -138,13 +234,42 @@ distribute_to_repo() {
   local base_sha
   base_sha=$(git rev-parse HEAD)
 
-  # Common files are created or updated unconditionally. Every repo needs these
-  # regardless of what it builds: approval, enqueue, labelling, title lint.
-  mkdir -p .github/workflows
-  cp "$ROOT_DIR/workflow_files/common/"* .github/workflows/
+  local -a fields list omits=()
+  local flavor opt src base
+  read -r -a fields <<< "$(flavor_entry "$repo")"
+  flavor="${fields[0]:-}"
+  for opt in "${fields[@]:1}"; do
+    IFS=, read -r -a list <<< "${opt#omit=}"
+    omits+=("${list[@]}")
+  done
 
-  # Org-specific files are UPDATE-ONLY, and build.yml is additionally
-  # SKIP-ON-ARCHETYPE-MISMATCH.
+  # Common files are created or updated in every target, regardless of what it
+  # builds: approval, enqueue, labelling, title lint. The one exception is an
+  # `omit=` in flavors.txt, which also deletes a copy left by an earlier run.
+  mkdir -p .github/workflows
+  for src in "$ROOT_DIR/workflow_files/common/"*; do
+    base="$(basename "$src")"
+    if [[ " ${omits[*]-} " == *" $base "* ]]; then
+      if [[ -f ".github/workflows/$base" ]]; then
+        rm -f ".github/workflows/$base"
+        echo "Removed $base, omitted for $repo by flavors.txt"
+      fi
+      continue
+    fi
+    cp "$src" ".github/workflows/$base"
+  done
+
+  if [[ -n "$flavor" ]]; then
+    # A flavor owns its files outright: created when missing, replaced when
+    # present, then the repo's overrides on top.
+    cp "$FLAVOR_DIR/$flavor/"* .github/workflows/
+    if [[ -d "$OVERRIDE_DIR/$repo" ]]; then
+      cp "$OVERRIDE_DIR/$repo/"* .github/workflows/
+    fi
+    echo "Flavor $flavor: $(flavor_files "$repo" "$flavor")"
+
+  # No flavor: the legacy org template, UPDATE-ONLY, and build.yml is
+  # additionally SKIP-ON-ARCHETYPE-MISMATCH.
   #
   # The pack holds one build.yml per org naming one build action, and that does
   # not survive the fleet: p6m7g8 spans five archetypes across 30 repos, and
@@ -179,8 +304,7 @@ distribute_to_repo() {
   #                             p6-template-sam-eslint-pnpm-ts-flatfile).
   #   action differs         -> skip. Would reassign the archetype.
   #   action matches         -> write the template.
-  if [[ -d "$ROOT_DIR/workflow_files/$org" ]]; then
-    local src base
+  elif [[ -d "$ROOT_DIR/workflow_files/$org" ]]; then
     for src in "$ROOT_DIR/workflow_files/$org/"*; do
       [[ -f "$src" ]] || continue
       base="$(basename "$src")"
@@ -220,6 +344,8 @@ distribute_to_repo() {
 
       cp "$src" ".github/workflows/$base"
     done
+  else
+    echo "::warning::$repo: no flavor in flavors.txt and no org template; common files only"
   fi
 
   # Remove files that have been retired from the pack. Copying alone can never
@@ -240,6 +366,7 @@ distribute_to_repo() {
   git add -A
   if git diff --cached --quiet; then
     echo "No changes for $repo, skipping."
+    record "$repo" "unchanged"
     popd > /dev/null
     echo "::endgroup::"
     return
@@ -362,6 +489,10 @@ distribute_to_repo() {
     gh api "repos/${repo}/issues/${pr_number}/labels" \
       -f "labels[]=auto-approve" \
       -f "labels[]=auto-merge"
+    record "$repo" "PR #$pr_number"
+  else
+    echo "::warning::$repo: committed $commit_oid to $BRANCH but found no PR for it"
+    record "$repo" "committed, no PR"
   fi
 
   popd > /dev/null
@@ -383,14 +514,17 @@ process_repo() {
   if (( rc != 0 )); then
     echo "::warning::$repo failed (exit $rc); continuing with remaining targets"
     FAILED+=("$repo")
+    record "$repo" "FAILED (exit $rc)"
   fi
 }
 
-# Read the non-blank, non-comment lines of a repos list file into TARGETS.
+# Read the non-blank, non-comment lines of a repos list file into TARGETS,
+# dropping exclude.txt entries into SKIPPED.
 read_list() {
   local repo
   while IFS= read -r repo; do
     [[ -z "$repo" || "$repo" == \#* ]] && continue
+    if is_excluded "$repo"; then SKIPPED+=("$repo"); continue; fi
     TARGETS+=("$repo")
   done < "$1"
 }
@@ -398,7 +532,7 @@ read_list() {
 # Resolve the targets into TARGETS before any repo is touched. The repos/*.txt
 # lists are the allowlist: REPOS may only pick entries that appear in them.
 select_targets() {
-  TARGETS=()
+  TARGETS=() SKIPPED=()
   local org repos_file repo listed
   if [[ -n "${REPOS:-}" ]]; then
     # Override: exactly these repos, in the order given. ORGS is ignored.
@@ -419,6 +553,10 @@ select_targets() {
         echo "::error::REPOS entry '$repo' is not listed in any repos/*.txt" >&2
         exit 2
       fi
+      if is_excluded "$repo"; then
+        echo "::error::REPOS entry '$repo' is listed in exclude.txt" >&2
+        exit 2
+      fi
       TARGETS+=("$repo")
     done
   elif [[ -n "${ORGS:-}" ]]; then
@@ -436,6 +574,36 @@ select_targets() {
   fi
 }
 
+# Resolves every target without touching any. "legacy" means no flavor but an
+# org template; "no flavor" means common files only, and fails the dry run.
+dry_run() {
+  local repo flavor legacy=() none=() counts=""
+  local -a fields
+  for repo in ${TARGETS[@]+"${TARGETS[@]}"}; do
+    read -r -a fields <<< "$(flavor_entry "$repo")"
+    flavor="${fields[0]:-}"
+    if [[ -n "$flavor" ]]; then
+      printf '%-64s %-10s %s %s\n' "$repo" "$flavor" "$(flavor_files "$repo" "$flavor")" "${fields[*]:1}"
+      counts+="$flavor"$'\n'
+    elif [[ -f "$ROOT_DIR/workflow_files/${repo%%/*}/build.yml" ]]; then
+      printf '%-64s %s\n' "$repo" "legacy org template"
+      legacy+=("$repo")
+    else
+      printf '%-64s %s\n' "$repo" "NO FLAVOR"
+      none+=("$repo")
+    fi
+  done
+  echo "== dry run: ${#TARGETS[@]} target(s)"
+  printf '%s' "$counts" | sort | uniq -c | awk '{ printf "flavor %-10s %4d\n", $2, $1 }'
+  echo "legacy org template: ${#legacy[@]}"
+  if (( ${#legacy[@]} > 0 )); then
+    printf '%s\n' "${legacy[@]%%/*}" | sort | uniq -c | awk '{ printf "  %-24s %4d\n", $2, $1 }'
+  fi
+  echo "excluded: ${#SKIPPED[@]} ${SKIPPED[*]-}"
+  echo "no flavor: ${#none[@]} ${none[*]-}"
+  (( ${#none[@]} == 0 ))
+}
+
 select_targets
 
 if [[ "${LIST_ONLY:-}" == "true" ]]; then
@@ -443,9 +611,25 @@ if [[ "${LIST_ONLY:-}" == "true" ]]; then
   exit 0
 fi
 
+if [[ "${DRY_RUN:-}" == "true" ]]; then
+  dry_run
+  exit $?
+fi
+
+RESULTS_FILE="$(mktemp)"
 for repo in ${TARGETS[@]+"${TARGETS[@]}"}; do
   process_repo "$repo"
 done
+
+# One line per target in the job summary, so failures need no log digging.
+{
+  echo "### Distribute: ${#TARGETS[@]} target(s), ${#FAILED[@]} failed, ${#SKIPPED[@]} excluded"
+  echo
+  echo "| Repo | Result |"
+  echo "| --- | --- |"
+  awk -F'\t' '{ printf "| %s | %s |\n", $1, $2 }' "$RESULTS_FILE"
+} >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+rm -f "$RESULTS_FILE"
 
 if (( ${#FAILED[@]} > 0 )); then
   echo "::error::${#FAILED[@]} target(s) failed: ${FAILED[*]}"

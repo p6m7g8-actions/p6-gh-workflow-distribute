@@ -18,6 +18,12 @@ else
   done
 fi
 
+# exclude.txt entries, one per line, so a regenerated list cannot re-add them.
+excluded=""
+if [[ -f "$ROOT_DIR/exclude.txt" ]]; then
+  excluded="$(sed -e 's/#.*//' -e 's/[[:space:]]//g' "$ROOT_DIR/exclude.txt")"
+fi
+
 for org in "${orgs[@]}"; do
   echo "Generating repos/$org.txt ..."
   # Filtering happens in jq, not in a grep chain.
@@ -37,6 +43,7 @@ for org in "${orgs[@]}"; do
         | .nameWithOwner
         | select(endswith("/.github") | not)
         | select(. != "p6m7g8-actions/p6-gh-workflow-distribute")' \
+    | awk -v ex="$excluded" 'BEGIN { n = split(ex, e, "\n"); for (i = 1; i <= n; i++) skip[e[i]] } !($0 in skip)' \
     | sort > "$ROOT_DIR/repos/$org.txt"
   echo "  $(wc -l < "$ROOT_DIR/repos/$org.txt") repos written."
 done

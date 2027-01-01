@@ -6,9 +6,13 @@ orgs, creating PRs with `auto-approve` and `auto-merge` labels.
 ## Structure
 
 ```text
+flavors.txt          # owner/repo or owner/* to a flavor, plus omit= options
+exclude.txt          # owner/repo never distributed to, never regenerated
 workflow_files/
 ├── common/          # created or updated in every target
-└── <org>/           # org-specific, UPDATE-ONLY (build.yml)
+├── flavors/<flavor>/  # created or replaced in targets of that flavor
+├── overrides/<owner>/<repo>/  # whole-file refinements over the flavor
+└── <org>/           # legacy org template, UPDATE-ONLY, targets with no flavor
 
 repos/
 └── <org>.txt        # one owner/repo per line
@@ -18,7 +22,33 @@ bin/
 └── generate-repos.sh  # refresh repos/*.txt from GitHub API
 ```
 
-## Common versus org-specific
+## Flavors
+
+`flavors.txt` gives each target a flavor, a directory under
+`workflow_files/flavors/`; an exact `owner/repo` entry wins over an `owner/*`
+default. A flavor owns its files: each is **created when missing** and replaced
+when present, then `workflow_files/overrides/<owner>/<repo>/` is copied on top.
+`omit=<file>[,<file>]` keeps those `common/` files out of the target and deletes
+copies an earlier run left. A target with no entry falls back to the legacy org
+template below.
+
+Startup validation exits 2 before any clone on an unknown flavor, a repeated
+key, an unknown option, an override for a repo with no flavor, or a flavor or
+override `build.yml` without both `merge_group` and the `push` trigger on
+`gh-readonly-queue/**`, without which `build` never reports on the queue ref.
+
+`DRY_RUN=true` (input `dry-run`; `dry_run` on the Distribute dispatch) prints
+each target's flavor and files, overrides marked `*`, then counts per flavor,
+legacy targets per org, excluded repos, and targets with no flavor. It needs no
+token, touches no repo, and exits 1 if any target resolves to nothing:
+`GH_TOKEN=unused ROOT_DIR=. DRY_RUN=true bin/distribute.sh`.
+
+A failing target is logged and the run continues; the job fails at the end
+naming every failed repo, and the job summary has a result line per target.
+`exclude.txt` entries are dropped from `orgs` and default runs, rejected in
+`repos`, and left out of `repos/*.txt` by `generate-repos.sh`.
+
+## Common versus org-specific (legacy, targets with no flavor)
 
 The two directories have deliberately different creation semantics.
 
@@ -190,6 +220,8 @@ ROOT_DIR=. GH_TOKEN=<token> bin/generate-repos.sh
 
 ```bash
 ./test/pack-validation.sh
+./test/target-selection.sh
+./test/flavor-engine.sh
 ```
 
 Exercises the startup validation of `workflow_files/<org>/build.yml`. It needs no

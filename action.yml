@@ -34,6 +34,10 @@ inputs:
     description: "Space-separated owner/name list for a batched run; overrides orgs. Each must be listed in repos/*.txt"
     required: false
     default: ""
+  dry-run:
+    description: "true prints each target's flavor and files plus counts per flavor, and touches no repo"
+    required: false
+    default: "false"
 
 runs:
   using: "composite"
@@ -58,4 +62,5 @@ runs:
         BOT: ${{ inputs.bot }}
         ORGS: ${{ inputs.orgs }}
         REPOS: ${{ inputs.repos }}
+        DRY_RUN: ${{ inputs.dry-run }}
       run: ${{ github.action_path }}/bin/distribute.sh

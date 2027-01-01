@@ -11,6 +11,11 @@ on:
         description: "Space-separated owner/name list for a batched run (about 20 per run); overrides orgs"
         required: false
         default: ""
+      dry_run:
+        description: "Print each target's flavor and files; touch no repo"
+        type: boolean
+        required: false
+        default: false
 
 jobs:
   distribute:
@@ -25,3 +30,4 @@ jobs:
           gh_token: ${{ secrets.P6_A_GH_TOKEN }}
           orgs: ${{ inputs.orgs }}
           repos: ${{ inputs.repos }}
+          dry-run: ${{ inputs.dry_run }}
