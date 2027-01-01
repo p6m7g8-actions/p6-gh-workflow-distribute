@@ -12,7 +12,7 @@ run() {
   out=$(env GH_TOKEN=unused ROOT_DIR="$PWD" LIST_ONLY=true "$@" bash "$SCRIPT" 2>&1)
   rc=$?
   # Drop the startup chatter (retired file notice); keep targets and errors.
-  out=$(printf '%s\n' "$out" | rg '^(::error|[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$)')
+  out=$(printf '%s\n' "$out" | grep -E '^(::error|[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$)' || true)
 }
 
 expect() {
@@ -21,13 +21,14 @@ expect() {
     echo "FAIL  $name: got '$got', want '$want'"; fails=$((fails + 1)); fi
 }
 
-first_of() { sed -n "${2}p" <(rg -v '^\s*(#|$)' "repos/$1.txt"); }
+first_of() { sed -n "${2}p" <(grep -Ev '^[[:space:]]*(#|$)' "repos/$1.txt"); }
 A=$(first_of p6m7g8-actions 1)
 B=$(first_of p6m7g8-actions 2)
 C=$(first_of p6m7g8-dotfiles 1)
 
 run
-all=$(rg -v '^\s*(#|$)' --no-filename repos/*.txt | wc -l | tr -d ' ')
+# shellcheck disable=SC2126  # grep -c would print one count per file
+all=$(grep -hEv '^[[:space:]]*(#|$)' repos/*.txt | wc -l | tr -d ' ')
 expect "default lists every repo" "$(printf '%s\n' "$out" | wc -l | tr -d ' ')" "$all"
 
 run ORGS=p6m7g8-actions
