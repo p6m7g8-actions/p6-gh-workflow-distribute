@@ -12,6 +12,7 @@ p6m7g8-actions/p6-cdktf-build
 p6m7g8-actions/p6-cdktf-deploy
 p6m7g8-actions/p6-cdktf-upgrade
 p6m7g8-actions/p6-code-review
+p6m7g8-actions/p6-dotfiles-build
 p6m7g8-actions/p6-gh-pr-approve
 p6m7g8-actions/p6-gh-pr-enqueue
 p6m7g8-actions/p6-gh-pr-expire
@@ -33,4 +34,3 @@ p6m7g8-actions/p6-shell-lint
 p6m7g8-actions/p6-spelling-lint
 p6m7g8-actions/p6-uv-upgrade
 p6m7g8-actions/p6-yaml-lint
-p6m7g8-actions/p6df-build

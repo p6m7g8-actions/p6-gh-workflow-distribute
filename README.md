@@ -51,7 +51,7 @@ naming every failed repo, and the job summary has a result line per target.
 | Flavor | build.yml | deploy.yml | upgrade-main.yml |
 | --- | --- | --- | --- |
 | `minimal` | `p6-repo-build` plus `Lint PR title` | | |
-| `p6df` | `p6df-build`, shellcheck off | | |
+| `p6df` | `p6-dotfiles-build`, shellcheck off | | |
 | `construct` | `p6-cdk-construct-build` in jsii/superchain | | `p6-cdk-construct-upgrade` |
 | `cdk-app` | `p6-cdk-build` | `p6-cdk-deploy` | `p6-cdk-upgrade` |
 | `next` | `p6-next-build` | `p6-next-deploy` | `p6-next-upgrade` |
@@ -86,7 +86,7 @@ Substituting just the `uses:` line back is **not** sufficient, and was tried and
 rejected: the preserved action would then be invoked with the *template's*
 `with:` block. Those differ per org — `pgollucci` and `luckydoganimalrescue` pass
 no inputs at all, `p6m7g8-dotfiles` passes `gh_token` plus `shellcheck: false` —
-so a `p6df-build` target under `pgollucci` would silently lose its `gh_token`.
+so a `p6-dotfiles-build` target under `pgollucci` would silently lose its `gh_token`.
 Preserving the action name while replacing its invocation is worse than not
 touching the file.
 
