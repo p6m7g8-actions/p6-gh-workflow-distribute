@@ -38,6 +38,11 @@ jobs:
         shell: bash
         run: ./test/flavor-engine.sh
 
+      # Zero bare third party uses: and zero pre-rename names in templates.
+      - name: Template policy
+        shell: bash
+        run: ./test/template-policy.sh
+
       - name: Shellcheck
         shell: bash
         run: shellcheck bin/*.sh test/*.sh
